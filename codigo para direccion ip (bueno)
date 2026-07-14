@@ -1,0 +1,188 @@
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Scanner;
+
+class Practico {
+
+    private String ip;
+    private String mac;
+
+    public Practico(String ip, String mac) {
+        this.ip = ip;
+        this.mac = mac;
+    }
+
+    public String getIp() {
+        return ip;
+    }
+
+    public String getMac() {
+        return mac;
+    }
+
+    @Override
+    public String toString() {
+        return "IP: " + ip + " | MAC: " + mac;
+    }
+}
+
+class Escaner {
+
+    private ArrayList<Practico> dispositivos = new ArrayList<>();
+
+    public void escanear(String red) {
+
+        System.out.println("\nEscaneando la red...\n");
+
+        String sistema = System.getProperty("os.name").toLowerCase();
+
+        for (int i = 1; i <= 254; i++) {
+
+            String ip = red + i;
+
+            try {
+
+                Process ping;
+
+                if (sistema.contains("win")) {
+                    ping = Runtime.getRuntime().exec("ping -n 1 " + ip);
+                } else {
+                    ping = Runtime.getRuntime().exec("ping -c 1 " + ip);
+                }
+
+                BufferedReader br = new BufferedReader(
+                        new InputStreamReader(ping.getInputStream()));
+
+                String linea;
+                boolean activo = false;
+
+                while ((linea = br.readLine()) != null) {
+
+                    if (linea.contains("TTL=") || linea.contains("ttl=")) {
+                        activo = true;
+                        break;
+                    }
+
+                }
+
+                ping.waitFor();
+
+                if (activo) {
+
+                    Thread.sleep(100);
+
+                    String mac = obtenerMAC(ip);
+
+                    dispositivos.add(new Practico(ip, mac));
+
+                    System.out.println("Encontrado -> " + ip + " | MAC: " + mac);
+
+                }
+
+            } catch (Exception e) {
+
+                System.out.println("Error con " + ip);
+
+            }
+
+        }
+
+    }
+
+    private String obtenerMAC(String ip) {
+
+        try {
+
+            String sistema = System.getProperty("os.name").toLowerCase();
+
+            Process arp;
+
+            if (sistema.contains("win")) {
+                arp = Runtime.getRuntime().exec("arp -a");
+            } else {
+                arp = Runtime.getRuntime().exec("arp -n");
+            }
+
+            BufferedReader br = new BufferedReader(
+                    new InputStreamReader(arp.getInputStream()));
+
+            String linea;
+
+            while ((linea = br.readLine()) != null) {
+
+                if (linea.contains(ip)) {
+
+                    String[] datos = linea.trim().split("\\s+");
+
+                    if (sistema.contains("win")) {
+
+                        if (datos.length >= 2) {
+                            return datos[1];
+                        }
+
+                    } else {
+
+                        for (String dato : datos) {
+
+                            if (dato.matches("([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")) {
+                                return dato;
+                            }
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        } catch (Exception e) {
+        }
+
+        return "No encontrada";
+    }
+
+    public void mostrarResultados() {
+
+        System.out.println("\n===== RESULTADOS =====");
+
+        if (dispositivos.isEmpty()) {
+            System.out.println("No se encontraron dispositivos.");
+        } else {
+
+            for (Practico d : dispositivos) {
+                System.out.println(d);
+            }
+
+        }
+
+        System.out.println("\nEquipos encontrados: " + dispositivos.size());
+
+    }
+
+}
+
+public class Main {
+
+    public static void main(String[] args) {
+
+        Scanner sc = new Scanner(System.in);
+
+        System.out.println("===== ESCANER DE RED =====");
+        System.out.println("Sistema operativo: " + System.getProperty("os.name"));
+
+        System.out.print("Ingrese la red (ej: 192.168.1.): ");
+        String red = sc.nextLine();
+
+        Escaner escaner = new Escaner();
+
+        escaner.escanear(red);
+
+        escaner.mostrarResultados();
+
+        sc.close();
+
+    }
+
+}
